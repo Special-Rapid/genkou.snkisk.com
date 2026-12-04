@@ -68,13 +68,26 @@ describe('selected character orientation', () => {
     const forward = resolveInputRange(original.text, 'AA', { start: 2, end: 2, inputType: 'deleteWordForward' }, 2)
     expect(editDocument(original, 'AA', forward).runs).toEqual([{ start: 0, end: 2, mode: 'upright' }])
   })
-  it('invalidates stale combined storage before falling back to the latest text', () => {
+  it('restores the latest text during a storage quota failure and its formatting after recovery', () => {
     const values = new Map([['genkou:document', JSON.stringify({ version: 1, text: 'old', runs: [] })]])
-    const storage = { setItem: (key: string, value: string) => { if (key === 'genkou:document') throw new Error('quota'); values.set(key, value) }, removeItem: (key: string) => { values.delete(key) } }
+    let hasSpaceForFormatting = false
+    const storage = {
+      setItem(key: string, value: string) {
+        if (key === 'genkou:document' && !hasSpaceForFormatting) throw new Error('quota')
+        values.set(key, value)
+      },
+      removeItem(key: string) { values.delete(key) },
+    }
+    const restore = () => readSavedDocument(values.get('genkou:document') ?? null, values.get('kantan:source-text') ?? '')
     const document = orientSelection({ text: 'new', runs: [] }, 0, 3, 'upright')
+
     expect(persistDocument(storage, document)).toBe('text-only')
     expect(values.has('genkou:document')).toBe(false)
-    expect(readSavedDocument(values.get('genkou:document') ?? null, values.get('kantan:source-text') ?? '').text).toBe('new')
+    expect(restore()).toEqual({ text: 'new', runs: [] })
+
+    hasSpaceForFormatting = true
+    expect(persistDocument(storage, document)).toBe('saved')
+    expect(restore()).toEqual({ text: 'new', runs: [{ start: 0, end: 3, mode: 'upright' }] })
   })
   it('keeps a complete save authoritative when the legacy copy fails', () => {
     const values = new Map<string, string>()
