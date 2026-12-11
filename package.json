@@ -31,11 +31,6 @@
     "typescript": "^5.9.2",
     "vite": "^7.3.7",
     "vitest": "^4.1.12",
-    "wrangler": "4.149.0"
-  },
-  "overrides": {
-    "miniflare@5.20261006.1-alpha": {
-      "undici": "7.30.1"
-    }
+    "wrangler": "4.172.0"
   }
 }
