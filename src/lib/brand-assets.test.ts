@@ -27,12 +27,12 @@ describe('CDN brand asset contract', () => {
   })
 
   it('keeps manifest identity and same-origin fallback while using CDN icon resources', () => {
-    const manifest = JSON.parse(readFileSync(root('public/site.webmanifest'), 'utf8'))
-    expect([manifest.id, manifest.start_url, manifest.scope, manifest.display]).toEqual(['/', '/', '/', 'browser'])
-    expect(manifest.icons).toEqual([
+    const manifest: unknown = JSON.parse(readFileSync(root('public/site.webmanifest'), 'utf8'))
+    expect(manifest).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'browser' })
+    expect(manifest).toEqual(expect.objectContaining({ icons: [
       {src:assets['icon-192.png'].url,sizes:'192x192',type:'image/png',purpose:'any'},
       {src:assets['icon-512.png'].url,sizes:'512x512',type:'image/png',purpose:'any'},
-    ])
+    ] }))
     expect(html).toContain('href="/favicon.ico"')
     expect(html).toContain('href="/site.webmanifest"')
     expect(html).toContain(assets['apple-touch-icon.png'].url)

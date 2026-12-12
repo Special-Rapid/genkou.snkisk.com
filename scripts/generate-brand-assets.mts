@@ -50,12 +50,18 @@ const sizes = [16, 32, 48, 180, 192, 512]
 const images = new Map<number, Buffer>()
 for (const size of sizes) images.set(size, await renderIcon(size))
 
-await writeFile(resolve(outputDirectory, 'favicon-32.png'), images.get(32)!)
-await writeFile(resolve(outputDirectory, 'favicon-48.png'), images.get(48)!)
-await writeFile(resolve(outputDirectory, 'apple-touch-icon.png'), images.get(180)!)
-await writeFile(resolve(outputDirectory, 'icon-192.png'), images.get(192)!)
-await writeFile(resolve(outputDirectory, 'icon-512.png'), images.get(512)!)
-await writeFile(resolve(outputDirectory, 'favicon.ico'), encodeIco([16, 32, 48].map((size) => ({ size, data: images.get(size)! }))))
+function renderedIcon(size: number) {
+  const image = images.get(size)
+  if (!image) throw new Error(`Missing rendered icon at ${size}px`)
+  return image
+}
+
+await writeFile(resolve(outputDirectory, 'favicon-32.png'), renderedIcon(32))
+await writeFile(resolve(outputDirectory, 'favicon-48.png'), renderedIcon(48))
+await writeFile(resolve(outputDirectory, 'apple-touch-icon.png'), renderedIcon(180))
+await writeFile(resolve(outputDirectory, 'icon-192.png'), renderedIcon(192))
+await writeFile(resolve(outputDirectory, 'icon-512.png'), renderedIcon(512))
+await writeFile(resolve(outputDirectory, 'favicon.ico'), encodeIco([16, 32, 48].map((size) => ({ size, data: renderedIcon(size) }))))
 
 const ogBase = await sharp(ogSource).png().toBuffer()
 const ogIcon = await sharp(iconSource).resize(96, 96, { fit: 'contain' }).png().toBuffer()

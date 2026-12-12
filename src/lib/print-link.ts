@@ -32,10 +32,17 @@ const fontFamilies = new Set<NonNullable<PrintLinkPayload['fontFamily']>>(['minc
 const fontSizes = new Set<NonNullable<PrintLinkPayload['fontSize']>>(['small', 'normal', 'large'])
 const margins = new Set<NonNullable<PrintLinkPayload['margin']>>(['narrow', 'standard', 'wide', 'custom'])
 
-const valueOrInvalid = <T extends string>(params: URLSearchParams, name: string, allowed: Set<T>): T | undefined | null => {
+const choices = { direction: directions, paper: papers, orientation: orientations, composition: compositions, fontFamily: fontFamilies, fontSize: fontSizes, margin: margins }
+
+export function isPrintChoice<K extends keyof typeof choices>(name: K, value: string): value is NonNullable<PrintLinkPayload[K]> {
+  const allowed: ReadonlySet<string> = choices[name]
+  return allowed.has(value)
+}
+
+function valueOrInvalid<K extends keyof typeof choices>(params: URLSearchParams, name: K) {
   const value = params.get(name)
   if (value === null) return undefined
-  return allowed.has(value as T) ? value as T : null
+  return isPrintChoice(name, value) ? value : null
 }
 
 const booleanOrInvalid = (params: URLSearchParams, name: string): boolean | undefined | null => {
@@ -70,13 +77,13 @@ export function parsePrintLink(hash: string): PrintLinkResult {
     } catch { return { kind: 'invalid' } }
   }
 
-  const direction = valueOrInvalid(params, 'direction', directions)
-  const paper = valueOrInvalid(params, 'paper', papers)
-  const orientation = valueOrInvalid(params, 'orientation', orientations)
-  const composition = valueOrInvalid(params, 'composition', compositions)
-  const fontFamily = valueOrInvalid(params, 'fontFamily', fontFamilies)
-  const fontSize = valueOrInvalid(params, 'fontSize', fontSizes)
-  const margin = valueOrInvalid(params, 'margin', margins)
+  const direction = valueOrInvalid(params, 'direction')
+  const paper = valueOrInvalid(params, 'paper')
+  const orientation = valueOrInvalid(params, 'orientation')
+  const composition = valueOrInvalid(params, 'composition')
+  const fontFamily = valueOrInvalid(params, 'fontFamily')
+  const fontSize = valueOrInvalid(params, 'fontSize')
+  const margin = valueOrInvalid(params, 'margin')
   const autoParagraphIndent = booleanOrInvalid(params, 'autoParagraphIndent')
   const showServiceMark = booleanOrInvalid(params, 'showServiceMark')
   const gridColorValue = params.get('gridColor')
@@ -86,7 +93,7 @@ export function parsePrintLink(hash: string): PrintLinkResult {
 
   const customMarginValue = params.get('customMarginPercentage')
   const customMarginPercentage = customMarginValue === null ? undefined : Number(customMarginValue)
-  if (margin === 'custom' && (!Number.isInteger(customMarginPercentage) || customMarginPercentage! < 0 || customMarginPercentage! > 40)) return { kind: 'invalid' }
+  if (margin === 'custom' && (customMarginPercentage === undefined || !Number.isInteger(customMarginPercentage) || customMarginPercentage < 0 || customMarginPercentage > 40)) return { kind: 'invalid' }
   if (margin !== 'custom' && customMarginValue !== null) return { kind: 'invalid' }
 
   return { kind: 'valid', payload: {
