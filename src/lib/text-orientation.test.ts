@@ -59,6 +59,20 @@ describe('selected character orientation', () => {
     const doc = orientSelection({ text: 'Ab', runs: [] }, 0, 2, 'upright')
     expect(readSavedDocument(JSON.stringify({ version: 1, ...doc }), '')).toEqual(doc)
   })
+  it('only loads well-formed ranges from saved data and shared links', () => {
+    const document = { version: 2, text: 'A7' }
+    const valid = { start: 0, end: 2, mode: 'upright' }
+    for (const record of [null, false, [], {}, { ...valid, start: '0' }, { ...valid, end: 1.5 }, { ...valid, mode: 'other' }]) {
+      const runs = [record]
+      expect(validateRuns(document.text, runs)).toBe(false)
+      expect(readSavedDocument(JSON.stringify({ ...document, runs }), 'old')).toEqual({ text: 'old', runs: [] })
+      const fragment = new URLSearchParams({ v: '3', text: document.text, runs: JSON.stringify(runs) })
+      expect(parsePrintLink('#' + fragment).kind).toBe('invalid')
+    }
+    for (const version of ['2', 0, 3, null]) {
+      expect(readSavedDocument(JSON.stringify({ ...document, version, runs: [] }), 'old')).toEqual({ text: 'old', runs: [] })
+    }
+  })
   it('anchors repeated-text word and line deletions to the resulting caret', () => {
     const original = orientSelection(orientSelection({ text: 'AAAA', runs: [] }, 0, 2, 'upright'), 2, 4, 'sideways')
     for (const inputType of ['deleteWordBackward', 'deleteSoftLineBackward', 'deleteHardLineBackward']) {
@@ -103,8 +117,10 @@ describe('selected character orientation', () => {
     const values = new Map<string,string>()
     const storage = {setItem:(key:string,value:string)=>{values.set(key,value)},removeItem:(key:string)=>{values.delete(key)}}
     expect(persistDocument(storage,doc)).toBe('saved')
-    expect(JSON.parse(values.get('genkou:document')!).version).toBe(2)
-    expect(readSavedDocument(values.get('genkou:document')!, '')).toEqual(doc)
+    const saved = values.get('genkou:document')
+    if (saved === undefined) throw new Error('Missing persisted document')
+    expect(JSON.parse(saved)).toEqual({ version: 2, ...doc })
+    expect(readSavedDocument(saved, '')).toEqual(doc)
     expect(editDocument(doc,'AxBC',{start:1,end:1}).runs).toEqual([{start:2,end:3,mode:'left'}])
     expect(orientSelection(doc,1,2,'sideways').runs).toEqual([{start:1,end:2,mode:'sideways'}])
   })
