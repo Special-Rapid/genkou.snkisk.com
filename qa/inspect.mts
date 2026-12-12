@@ -19,6 +19,11 @@ function ink(image: PNG, box: Box) {
   let n = 0,
     sx = 0,
     sy = 0,
+    mass = 0,
+    minX = w,
+    maxX = 0,
+    minY = h,
+    maxY = 0,
     em = 0,
     edge = 0
   for (let y = Math.ceil(top + 0.06 * dy); y < top + dy * 0.94; y++) {
@@ -28,24 +33,47 @@ function ink(image: PNG, box: Box) {
         g = data[index + 1],
         b = data[index + 2]
       // Separate ink and saturated emoji colors from the pale brown rules.
-      const color = Math.max(r, g, b) - Math.min(r, g, b) > 70
-      if ((r + g + b) / 3 > 142 && !color) continue
+      const bright = Math.max(r, g, b)
+      const chroma = bright - Math.min(r, g, b)
+      const color = chroma > 70
       const u = (x + 0.5 - left) / dx,
         v = (y + 0.5 - top) / dy
+      // A thin antialiased stroke can disappear from a binary mask. Measure
+      // its center by ink density, ignoring the brown grid and near-white paper.
+      const weight = color ? 1 : chroma < 15 && bright < 223 ? (255 - bright) / 231 : 0
+      if (weight) {
+        mass += weight
+        sx += weight * u
+        sy += weight * v
+        minX = Math.min(minX, x)
+        minY = Math.min(minY, y)
+        maxX = Math.max(maxX, x)
+        maxY = Math.max(maxY, y)
+      }
+      // Keep the independent dark-pixel checks for lost or clipped glyphs.
+      if ((r + g + b) / 3 > 142 && !color) continue
       if (color) em++
-      sx += u
-      sy += v
       n++
       if (Math.min(u, v, 1 - u, 1 - v) < 0.1) edge++
     }
   }
-  return { n, em, edge, x: sx / Math.max(1, n), y: sy / Math.max(1, n) }
+  return {
+    n,
+    em,
+    edge,
+    mass,
+    w: maxX - minX + 1,
+    h: maxY - minY + 1,
+    x: mass ? sx / mass : 0,
+    y: mass ? sy / mass : 0,
+  }
 }
 
 function ruleNear(image: PNG, x: number, y: number, horizontal: boolean) {
   const atX = Math.round(x * image.width),
     atY = Math.round(y * image.height)
-  for (let d = -4; d <= 4; d++) {
+  const radius = Math.round((4 * image.width) / 1220)
+  for (let d = -radius; d <= radius; d++) {
     const i = ((atY + (horizontal ? d : 0)) * image.width + atX + (horizontal ? 0 : d)) * 4
     const r = image.data[i],
       g = image.data[i + 1],
@@ -90,12 +118,15 @@ function emojiBounds(image: PNG, cell: Box, label: string, disc: boolean) {
   )
   if (disc) {
     assert.ok(Math.abs(w - h) <= 1, label + ' cropped circle ' + w + ' x ' + h)
-    assert.ok(Math.max(rows.get(top) ?? 0, rows.get(bottom) ?? 0) < w * 0.6, label + ' flattened circle')
+    assert.ok(
+      Math.max(rows.get(top) ?? 0, rows.get(bottom) ?? 0) < w * 0.6,
+      label + ' flattened circle',
+    )
   }
   return { width: w, height: h }
 }
 
-function assess(image: PNG, sheet: Sheet, label: string) {
+function assess(image: PNG, sheet: Sheet, label: string, vertical: boolean, scale = 1) {
   const { grid, mark, cells } = sheet
   let lines = 0,
     empty = 0,
@@ -127,10 +158,16 @@ function assess(image: PNG, sheet: Sheet, label: string) {
   for (const b of cells) {
     const v = ink(image, b)
     if (b.value) {
-      assert.ok(v.n >= 3, label + ' missing ' + b.value + ' at ' + b.offset)
+      assert.ok(
+        v.n >= 3 * scale * scale && v.mass > 0,
+        label + ' missing ' + b.value + ' at ' + b.offset,
+      )
       assert.ok(v.edge < v.n * 0.45, label + ' ink at cell boundary ' + b.value + ' at ' + b.offset)
       written++
-      if (b.value !== '木') points.set(b.value, v)
+      points.set(b.value + ' at ' + b.offset, v)
+      if (b.value === 'ー' || b.value === '…') {
+        assert.ok(vertical ? v.h > 2 * v.w : v.w > 2 * v.h, label + ' wrong orientation ' + b.value)
+      }
       if (['🟠', '🌸'].includes(b.value)) {
         assert.ok(v.em > 12, label + ' missing emoji color ' + b.value)
         emojiSizes.push(emojiBounds(image, b, label + ' ' + b.value, b.value === '🟠'))
@@ -173,7 +210,11 @@ function assess(image: PNG, sheet: Sheet, label: string) {
   return { points, lines, empty, written, symbols, imprint, emojiSizes }
 }
 
-function compare(screen: ReturnType<typeof assess>, actual: ReturnType<typeof assess>, label: string) {
+function compare(
+  screen: ReturnType<typeof assess>,
+  actual: ReturnType<typeof assess>,
+  label: string,
+) {
   assert.equal(actual.written, screen.written)
   let displacement = 0
   for (const [glyph, before] of screen.points) {
@@ -182,7 +223,7 @@ function compare(screen: ReturnType<typeof assess>, actual: ReturnType<typeof as
     const delta = Math.max(Math.abs(before.x - after.x), Math.abs(before.y - after.y))
     assert.ok(
       delta <= 0.2,
-      label + ' misplaced glyph ' + glyph + ' (' + Math.round(delta * 100) + '% of cell)',
+      label + ' misplaced glyph ' + glyph + ' (' + (delta * 100).toFixed(2) + '% of cell)',
     )
     displacement = Math.max(displacement, delta)
   }
@@ -199,7 +240,7 @@ function compare(screen: ReturnType<typeof assess>, actual: ReturnType<typeof as
 }
 
 const load = async (file: string) => PNG.sync.read(await readFile(file + '.png'))
-export async function inspect(path: string, mm: number[], sheets: Sheet[]) {
+export async function inspect(path: string, mm: number[], sheets: Sheet[], vertical: boolean) {
   const summaries = []
   for (const mode of ['download', 'print']) {
     const file = mode === 'print' ? path + '-print' : path
@@ -221,7 +262,15 @@ export async function inspect(path: string, mm: number[], sheets: Sheet[]) {
         file + ' wrong paper dimensions ' + measured,
       )
       const label = file + '-' + page
-      const screen = assess(await load(path + '-screen-' + page), sheets[i], label + ' screen')
+      const screen = assess(
+        await load(path + '-screen-' + page),
+        sheets[i],
+        label + ' screen',
+        vertical,
+      )
+      // Vector print can contain strokes narrower than one pixel at 1220 px.
+      // Sample twice as densely and require four times the dark pixels.
+      const scale = mode === 'print' ? 2 : 1
       const pixels = execFileSync(
         'pdftoppm',
         [
@@ -230,7 +279,7 @@ export async function inspect(path: string, mm: number[], sheets: Sheet[]) {
           '-l',
           String(page),
           '-scale-to-x',
-          '1220',
+          String(1220 * scale),
           '-scale-to-y',
           '-1',
           '-png',
@@ -243,7 +292,7 @@ export async function inspect(path: string, mm: number[], sheets: Sheet[]) {
         },
       )
       await writeFile(label + '.png', pixels)
-      const pdf = assess(PNG.sync.read(pixels), sheets[i], label)
+      const pdf = assess(PNG.sync.read(pixels), sheets[i], label, vertical, scale)
       summaries.push({ mode, page, measured, ...compare(screen, pdf, label) })
     }
   }

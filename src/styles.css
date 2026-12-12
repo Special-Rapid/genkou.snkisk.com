@@ -122,8 +122,8 @@ textarea { min-height: 348px; padding: var(--space-3); line-height: 1.75; resize
 .horizontal-manuscript-half { grid-template-columns: repeat(var(--columns), var(--cell-size)); grid-template-rows: repeat(var(--half-rows), var(--cell-size)); }
 .horizontal-manuscript-spine { border-inline: 0; border-block: 1px solid var(--paper-line); }
 .manuscript-cell { box-sizing: border-box; display: grid; width: var(--cell-size); height: var(--cell-size); place-items: center; min-width: 0; min-height: 0; border: 1px solid var(--paper-line); background: #fff !important; color: #181818 !important; overflow: hidden; line-height: 1; --cell-content-size: max(1px, calc(var(--cell-size) - 2px)); }
-.family-mincho .manuscript-cell { font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; }
-.family-gothic .manuscript-cell { font-family: Inter, "Hiragino Sans", "Yu Gothic", sans-serif; }
+.family-mincho .manuscript-cell { font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Serif JP", "IPAexMincho", "IPAMincho", "IPAGothic", serif; }
+.family-gothic .manuscript-cell { font-family: Inter, "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "IPAGothic", sans-serif; }
 .direction-vertical .manuscript-cell { writing-mode: vertical-rl; }
 .font-small .manuscript-cell { font-size: calc(var(--cell-content-size) * .54); }.font-normal .manuscript-cell { font-size: calc(var(--cell-content-size) * .66); }.font-large .manuscript-cell { font-size: calc(var(--cell-content-size) * .76); }
 .empty-paper { grid-column: 1; grid-row: 1; display: grid; place-items: center; margin: 0; color: #6c6c6c; font-size: 14px; pointer-events: none; }

@@ -12,7 +12,7 @@ const cases = [
   ['b5', 'vertical', 'portrait'],
   ['b5', 'horizontal', 'landscape'],
 ] as const
-const start = '春の朝、川辺で「空」を見る。🌸♪＆A7★『青』'
+const start = '春の朝、川辺で「空」を見る。🌸♪＆A7★『青』コーヒー…'
 const text = start + '木'.repeat(399 - Array.from(start).length) + '終始◇魚🟠？'
 const positions: { value: string; offset: number }[] = []
 let offset = 0
@@ -91,7 +91,9 @@ async function capture(paper: Locator, number: number, vertical: boolean, path: 
   await paper.scrollIntoViewIfNeeded()
   const sheet = await paper.evaluate(async (el) => {
     await document.fonts.ready
-    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    await new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done())),
+    )
     const p = el.getBoundingClientRect()
     const bounds = (n: Element) => {
       const r = n.getBoundingClientRect()
@@ -208,7 +210,8 @@ async function failedExport(page: Page, button: Locator, path: string) {
   }
   await page.setViewportSize({ width: 1440, height: 1120 })
   await page.evaluate(
-    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   )
   page.off('download', count)
   await save(page, toast.getByRole('button', { name: 'もう一度試す' }), path + '.pdf')
@@ -246,7 +249,9 @@ try {
       ['A', 'sideways'],
       ['7', 'left'],
     ]) {
-      const glyph = page.locator('.manuscript-cell[data-source-start="' + text.indexOf(letter) + '"]')
+      const glyph = page.locator(
+        '.manuscript-cell[data-source-start="' + text.indexOf(letter) + '"]',
+      )
       assert.equal(await glyph.getAttribute('data-character-orientation'), vertical ? mode : null)
     }
     const papers = page.locator('.preview-capture .paper')
@@ -265,7 +270,7 @@ try {
     assert.equal(await page.locator('#source-text').inputValue(), text)
     await page.locator('.toast.success button[aria-label=閉じる]').click()
     await page.pdf({ path: path + '-print.pdf', printBackground: true, preferCSSPageSize: true })
-    const result = await inspect(path, mm, sheets)
+    const result = await inspect(path, mm, sheets, vertical)
     console.log(name, result)
     results.push({ name, mm, result })
     assert.deepEqual(problems, [])
