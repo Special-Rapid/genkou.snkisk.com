@@ -31,3 +31,9 @@ Preview, print, and PDF use the same `ManuscriptPage`. The lower-left mark is co
 `lib/brand-assets.test.ts` is included in the existing `tsconfig.app.json` `src` scope and is checked in strict mode by `npm run typecheck`. Using keys from the JSON asset registry and the Worker's `Env`, `npx vitest run src/lib/brand-assets.test.ts` checks CDN references, favicon responses, and contracts for both the product and guide hosts. If the favicon has not been generated, run `npm run prepare:favicon` first.
 
 The generators, fetch preparation, and favicon test in `scripts/` are also covered by Node strict type checking. See [`scripts/README.md`](../scripts/README.md) for runtime requirements and verification steps.
+
+## Print options and vertical punctuation
+
+The editor and print links share a set of allowed choices. The document loader checks the version, text and ordered orientation ranges before restoring a saved draft. An unsupported theme uses the system theme.
+
+The preview and print stylesheet use native vertical text. During PDF export, html2canvas draws text horizontally. [The clone callback](lib/pdf-glyphs.ts) positions Japanese commas and full stops and rotates single and double corner brackets on a copy of each vertical page. It leaves existing orientation spans, other glyphs, the live DOM and horizontal pages alone. Vertical cells containing a default emoji presentation character use an upright horizontal span on all three surfaces so the font baseline does not push the emoji under the bottom rule. This does not add orientation ranges to saved text. See the [PDF test](../qa/README.md) for the measurement limits and visual checks.
