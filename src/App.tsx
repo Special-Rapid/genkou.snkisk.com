@@ -773,6 +773,7 @@ function ManuscriptApp() {
 
     <footer className="site-footer">
       <span>{labels.copyright}</span>
+      <a href="https://status.snkisk.com/" target="_blank" rel="noopener noreferrer">{labels.serviceStatus}</a>
       <a href={`mailto:${labels.contact}`}>{labels.contact}</a>
     </footer>
 
