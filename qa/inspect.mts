@@ -29,9 +29,9 @@ function ink(image: PNG, box: Box) {
   for (let y = Math.ceil(top + 0.06 * dy); y < top + dy * 0.94; y++) {
     for (let x = Math.ceil(left + 0.06 * dx); x < left + dx * 0.94; x++) {
       const index = 4 * (y * w + x)
-      const r = data[index],
-        g = data[index + 1],
-        b = data[index + 2]
+      const r = data.readUInt8(index),
+        g = data.readUInt8(index + 1),
+        b = data.readUInt8(index + 2)
       // Separate ink and saturated emoji colors from the pale brown rules.
       const bright = Math.max(r, g, b)
       const chroma = bright - Math.min(r, g, b)
@@ -75,9 +75,9 @@ function ruleNear(image: PNG, x: number, y: number, horizontal: boolean) {
   const radius = Math.round((4 * image.width) / 1220)
   for (let d = -radius; d <= radius; d++) {
     const i = ((atY + (horizontal ? d : 0)) * image.width + atX + (horizontal ? 0 : d)) * 4
-    const r = image.data[i],
-      g = image.data[i + 1],
-      b = image.data[i + 2]
+    const r = image.data.readUInt8(i),
+      g = image.data.readUInt8(i + 1),
+      b = image.data.readUInt8(i + 2)
     if (r > b + 10 && r > g && g > b && b > 80 && r > 145) return true
   }
   return false
@@ -95,9 +95,9 @@ function emojiBounds(image: PNG, cell: Box, label: string, disc: boolean) {
   for (let y = Math.floor(cell.y * height); y < (cell.y + cell.h) * height; y++) {
     for (let x = Math.floor(cell.x * width); x < (cell.x + cell.w) * width; x++) {
       const i = 4 * (y * width + x)
-      const r = data[i],
-        g = data[i + 1],
-        b = data[i + 2]
+      const r = data.readUInt8(i),
+        g = data.readUInt8(i + 1),
+        b = data.readUInt8(i + 2)
       if (Math.max(r, g, b) - Math.min(r, g, b) <= 70) continue
       left = Math.min(left, x)
       right = Math.max(right, x)
@@ -151,7 +151,7 @@ function assess(image: PNG, sheet: Sheet, label: string, vertical: boolean, scal
       )
         continue
       const i = 4 * (y * width + x)
-      if (data[i + 2] < 215) throw new Error(label + ' unexpected ink in margin ' + x + ',' + y)
+      if (data.readUInt8(i + 2) < 215) throw new Error(label + ' unexpected ink in margin ' + x + ',' + y)
     }
   const emojiSizes = []
   const points = new Map<string, ReturnType<typeof ink>>()
@@ -204,7 +204,7 @@ function assess(image: PNG, sheet: Sheet, label: string, vertical: boolean, scal
   )
     for (let x = Math.floor(mark.x * image.width); x < (mark.x + mark.w) * image.width; x++) {
       const i = 4 * (image.width * y + x)
-      if (image.data[i] > image.data[i + 2] + 10) imprint++
+      if (image.data.readUInt8(i) > image.data.readUInt8(i + 2) + 10) imprint++
     }
   assert.ok(imprint > 12, label + ' missing imprint')
   return { points, lines, empty, written, symbols, imprint, emojiSizes }
@@ -254,17 +254,19 @@ export async function inspect(path: string, mm: number[], sheets: Sheet[], verti
     assert.equal(sizes.length, 2)
     for (const [i, size] of sizes.entries()) {
       const page = i + 1
+      const sheet = sheets.at(i)
+      assert.ok(sheet, file + " missing sheet " + page)
       assert.equal(Number(size[1]), page)
       const measured = [Number(size[2]), Number(size[3])].map((v) => (v * 25.4) / 72)
       const tolerance = mode === 'print' ? 0.5 : 0.01
       assert.ok(
-        measured.every((n, k) => Math.abs(mm[k] - n) <= tolerance),
+        measured.every((n, k) => Math.abs((mm[k] ?? NaN) - n) <= tolerance),
         file + ' wrong paper dimensions ' + measured,
       )
       const label = file + '-' + page
       const screen = assess(
         await load(path + '-screen-' + page),
-        sheets[i],
+        sheet,
         label + ' screen',
         vertical,
       )
@@ -292,7 +294,7 @@ export async function inspect(path: string, mm: number[], sheets: Sheet[], verti
         },
       )
       await writeFile(label + '.png', pixels)
-      const pdf = assess(PNG.sync.read(pixels), sheets[i], label, vertical, scale)
+      const pdf = assess(PNG.sync.read(pixels), sheet, label, vertical, scale)
       summaries.push({ mode, page, measured, ...compare(screen, pdf, label) })
     }
   }

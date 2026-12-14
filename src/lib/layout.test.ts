@@ -53,9 +53,9 @@ describe('原稿用紙の計算', () => {
       const pages = indexedManuscriptPages(text, { characters: 8, lines: 4 }, { autoParagraphIndent })
       expect(pages.flat().filter(cell => cell !== null).map(cell => cell.character).join(''))
         .toBe(text.replaceAll('\n', ''))
-      expect(pages[0].slice(0, 5).map(cell => cell?.character ?? null)).toEqual([' ', ' ', 'A', ' ', 'B'])
-      expect(pages[0].slice(8, 13).map(cell => cell?.character ?? null)).toEqual(['　', '　', 'C', '　', 'D'])
-      expect(pages[0].slice(16, 18).map(cell => cell?.character ?? null)).toEqual(['\t', 'E'])
+      expect(pages[0]?.slice(0, 5).map(cell => cell?.character ?? null)).toEqual([' ', ' ', 'A', ' ', 'B'])
+      expect(pages[0]?.slice(8, 13).map(cell => cell?.character ?? null)).toEqual(['　', '　', 'C', '　', 'D'])
+      expect(pages[0]?.slice(16, 18).map(cell => cell?.character ?? null)).toEqual(['\t', 'E'])
     }
   })
 

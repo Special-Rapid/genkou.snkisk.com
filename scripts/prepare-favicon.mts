@@ -66,7 +66,7 @@ function verifyPng(asset: PngInput, bytes: Buffer) {
 
 async function download(asset: PngInput, fetcher: typeof globalThis.fetch) {
   const response = await fetcher(asset.url, { redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'image/png' } })
-  if (response.status !== 200 || response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== asset.mime || !response.body) {
+  if (response.status !== 200 || response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== asset.mime || !response.body) {
     await response.body?.cancel()
     throw new Error('PNG CDN status/MIME mismatch')
   }
@@ -90,27 +90,27 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function validateManifest(value: unknown): FaviconManifest {
-  if (!record(value) || value.version !== 1 || !record(value.output)
-    || value.output.path !== 'public/favicon.ico' || typeof value.output.sha256 !== 'string'
-    || !/^[a-f0-9]{64}$/.test(value.output.sha256) || typeof value.output.bytes !== 'number'
-    || !Array.isArray(value.inputs) || value.inputs.length !== 3) throw new Error('Invalid favicon mapping')
+  if (!record(value) || value['version'] !== 1 || !record(value['output'])
+    || value['output']['path'] !== 'public/favicon.ico' || typeof value['output']['sha256'] !== 'string'
+    || !/^[a-f0-9]{64}$/.test(value['output']['sha256']) || typeof value['output']['bytes'] !== 'number'
+    || !Array.isArray(value['inputs']) || value['inputs'].length !== 3) throw new Error('Invalid favicon mapping')
   const inputs: PngInput[] = []
-  for (const [index, asset] of value.inputs.entries()) {
-    if (!record(asset) || typeof asset.url !== 'string' || typeof asset.width !== 'number'
-      || typeof asset.mime !== 'string' || typeof asset.bytes !== 'number' || typeof asset.sha256 !== 'string') throw new Error('Invalid PNG mapping')
-    const url = new URL(asset.url)
-    if (asset.width !== [16, 32, 48][index] || asset.mime !== 'image/png'
-      || !Number.isSafeInteger(asset.bytes) || asset.bytes < 24 || asset.bytes > 99000000
-      || !/^[a-f0-9]{64}$/.test(asset.sha256)
+  for (const [index, asset] of value['inputs'].entries()) {
+    if (!record(asset) || typeof asset['url'] !== 'string' || typeof asset['width'] !== 'number'
+      || typeof asset['mime'] !== 'string' || typeof asset['bytes'] !== 'number' || typeof asset['sha256'] !== 'string') throw new Error('Invalid PNG mapping')
+    const url = new URL(asset['url'])
+    if (asset['width'] !== [16, 32, 48][index] || asset['mime'] !== 'image/png'
+      || !Number.isSafeInteger(asset['bytes']) || asset['bytes'] < 24 || asset['bytes'] > 99000000
+      || !/^[a-f0-9]{64}$/.test(asset['sha256'])
       || url.origin !== 'https://images.snkisk.com' || url.username || url.password || url.search || url.hash
       || !/^\/genkou\.snkisk\.com\/[a-f0-9-]+\.png$/.test(url.pathname)) throw new Error('Invalid PNG mapping')
-    inputs.push({ url: asset.url, width: asset.width, mime: asset.mime, bytes: asset.bytes, sha256: asset.sha256 })
+    inputs.push({ url: asset['url'], width: asset['width'], mime: asset['mime'], bytes: asset['bytes'], sha256: asset['sha256'] })
   }
-  if (value.output.bytes !== 54 + inputs.reduce((sum, input) => sum + input.bytes, 0)) throw new Error('Invalid ICO size mapping')
-  return { version: value.version, output: { path: value.output.path, bytes: value.output.bytes, sha256: value.output.sha256 }, inputs }
+  if (value['output']['bytes'] !== 54 + inputs.reduce((sum, input) => sum + input.bytes, 0)) throw new Error('Invalid ICO size mapping')
+  return { version: value['version'], output: { path: value['output']['path'], bytes: value['output']['bytes'], sha256: value['output']['sha256'] }, inputs }
 }
 
-export async function prepareFavicon({ root = projectRoot, cacheDir = process.env.GENKOU_ASSET_CACHE_DIR || path.join(os.homedir(), '.cache/genkou/favicon'), offline = process.env.GENKOU_ASSETS_OFFLINE === '1', fetcher = globalThis.fetch }: PrepareFaviconOptions = {}) {
+export async function prepareFavicon({ root = projectRoot, cacheDir = process.env['GENKOU_ASSET_CACHE_DIR'] || path.join(os.homedir(), '.cache/genkou/favicon'), offline = process.env['GENKOU_ASSETS_OFFLINE'] === '1', fetcher = globalThis.fetch }: PrepareFaviconOptions = {}) {
   root = await realpath(root)
   cacheDir = await canonicalPath(path.resolve(cacheDir))
   const relativeCache = path.relative(root, cacheDir)
@@ -144,7 +144,7 @@ export async function prepareFavicon({ root = projectRoot, cacheDir = process.en
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     if (process.argv.slice(2).some(argument => argument !== '--offline')) throw new Error('Only --offline is supported')
-    const result = await prepareFavicon({ offline: process.argv.includes('--offline') || process.env.GENKOU_ASSETS_OFFLINE === '1' })
+    const result = await prepareFavicon({ offline: process.argv.includes('--offline') || process.env['GENKOU_ASSETS_OFFLINE'] === '1' })
     console.log(`Prepared original ${result.bytes}-byte favicon from ${result.inputs} verified PNG inputs.`)
   } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1 }
 }

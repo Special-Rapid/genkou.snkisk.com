@@ -4,6 +4,12 @@ import { join } from 'node:path'
 import { chromium, type Page, type Locator } from 'playwright'
 import { inspect, type Sheet } from './inspect.mts'
 
+function requiredAt<T>(items: readonly T[], index: number): T {
+  const item = items[index]
+  if (item === undefined) throw new RangeError('Missing item at index ' + index)
+  return item
+}
+
 const output = 'output/pdf'
 const origin = 'https://paper.invalid'
 const cases = [
@@ -20,8 +26,8 @@ for (const value of text) {
   positions.push({ value, offset })
   offset += value.length
 }
-assert.equal(positions[399].value, '終')
-assert.equal(positions[400].value, '始')
+assert.equal(positions[399]?.value, '終')
+assert.equal(positions[400]?.value, '始')
 
 async function localPage(page: Page, problems: string[]) {
   page.on('pageerror', (error) => problems.push(error.message.slice(0, 120)))
@@ -58,7 +64,7 @@ async function input(page: Page) {
   for (const [letter, button] of [
     ['A', '右向き'],
     ['7', '左向き'],
-  ]) {
+  ] as const) {
     await box.scrollIntoViewIfNeeded()
     await box.focus()
     await box.evaluate((el: HTMLTextAreaElement, i) => {
@@ -127,7 +133,7 @@ async function capture(paper: Locator, number: number, vertical: boolean, path: 
     [frame.y, 0.1],
     [frame.w, 0.8],
     [frame.h, 0.8],
-  ])
+  ] as const)
     assert.ok(Math.abs(n - expected) < 0.003, 'Unexpected paper margin ' + n)
   assert.ok(
     grid.x >= frame.x - 0.003 &&
@@ -152,8 +158,8 @@ async function capture(paper: Locator, number: number, vertical: boolean, path: 
         c.x + c.w <= grid.x + grid.w + 0.002 &&
         c.y + c.h <= grid.y + grid.h + 0.002,
     )
-    if (row) assert.ok(c.y >= sheet.cells[i - 20].y + sheet.cells[i - 20].h - 0.002)
-    if (col) assert.ok(c.x >= sheet.cells[i - 1].x + sheet.cells[i - 1].w - 0.002)
+    if (row) assert.ok(c.y >= requiredAt(sheet.cells, i - 20).y + requiredAt(sheet.cells, i - 20).h - 0.002)
+    if (col) assert.ok(c.x >= requiredAt(sheet.cells, i - 1).x + requiredAt(sheet.cells, i - 1).w - 0.002)
   }
   await paper.screenshot({ path, animations: 'disabled' })
   return sheet
@@ -248,7 +254,7 @@ try {
     for (const [letter, mode] of [
       ['A', 'sideways'],
       ['7', 'left'],
-    ]) {
+    ] as const) {
       const glyph = page.locator(
         '.manuscript-cell[data-source-start="' + text.indexOf(letter) + '"]',
       )

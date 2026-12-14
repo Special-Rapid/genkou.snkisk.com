@@ -92,7 +92,7 @@ function updateHomeLanguageMetadata(language: Language) {
 }
 
 function updateThemeColor(theme: 'light' | 'dark') {
-  document.documentElement.dataset.theme = theme
+  document.documentElement.dataset['theme'] = theme
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
   if (color) document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', color)
 }
@@ -214,7 +214,7 @@ function PromptCopyButton({ text, labels, compact = false, fallbackLabel, invali
 
 function RootPrintPrompt({ prompt, labels, showFeedback = true, onCopyStart }: { prompt: (typeof rootPromptCopy)[Language]; labels: PromptCopyLabels & { promptGroupLabel: string }; showFeedback?: boolean; onCopyStart?: () => void }) {
   return <div className="root-prompt" role="group" aria-label={labels.promptGroupLabel}>
-    <PromptCopyButton text={prompt.copyText} labels={{ ...labels, copyPrompt: prompt.copyLabel, copyPromptError: prompt.copyError }} compact showFeedback={showFeedback} onCopyStart={onCopyStart} fallbackLabel={prompt.copyFallbackLabel} />
+    <PromptCopyButton text={prompt.copyText} labels={{ ...labels, copyPrompt: prompt.copyLabel, copyPromptError: prompt.copyError }} compact showFeedback={showFeedback} {...(onCopyStart ? { onCopyStart } : {})} fallbackLabel={prompt.copyFallbackLabel} />
   </div>
 }
 
@@ -240,8 +240,10 @@ function moveRadio<T extends string>(event: React.KeyboardEvent<HTMLButtonElemen
     : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? (current + 1) % options.length
       : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : null
   if (next === null) return
+  const option = options[next]
+  if (option === undefined) return
   event.preventDefault()
-  onChange(options[next])
+  onChange(option)
   event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
 }
 

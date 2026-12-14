@@ -4,7 +4,7 @@ export type ManuscriptDocument = { text: string; runs: OrientationRun[] }
 export const acceptsOrientation = (character: string) => /^(?:\p{Script=Latin}|\p{Decimal_Number})$/u.test(character)
 export const orientationAt = (runs: OrientationRun[], offset: number) => {
   let low = 0, high = runs.length - 1
-  while (low <= high) { const mid = (low + high) >>> 1; const run = runs[mid]; if (offset < run.start) high = mid - 1; else if (offset >= run.end) low = mid + 1; else return run.mode }
+  while (low <= high) { const mid = (low + high) >>> 1; const run = runs[mid]; if (!run) return undefined; if (offset < run.start) high = mid - 1; else if (offset >= run.end) low = mid + 1; else return run.mode }
   return undefined
 }
 
@@ -94,7 +94,11 @@ export function textareaDocument(document: ManuscriptDocument): ManuscriptDocume
     } else normalized += document.text[index]
   }
   offsets[document.text.length] = normalized.length
-  return { text: normalized, runs: normalizeRuns(normalized, document.runs.map(run => ({ ...run, start: offsets[run.start], end: offsets[run.end] }))) }
+  return { text: normalized, runs: normalizeRuns(normalized, document.runs.flatMap(run => {
+    const start = offsets[run.start]
+    const end = offsets[run.end]
+    return start === undefined || end === undefined ? [] : [{ ...run, start, end }]
+  })) }
 }
 
 export type InputRange = { start: number; end: number; inputType?: string }

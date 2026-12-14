@@ -126,3 +126,10 @@ describe('selected character orientation', () => {
   })
 
 })
+
+it('keeps valid UTF-16 ranges when dropping out-of-bounds offsets after CRLF conversion', () => {
+  expect(textareaDocument({ text: '🌸\r\nA', runs: [
+    { start: 4, end: 5, mode: 'left' },
+    { start: 5, end: 6, mode: 'upright' },
+  ] })).toStrictEqual({ text: '🌸\nA', runs: [{ start: 3, end: 4, mode: 'left' }] })
+})
