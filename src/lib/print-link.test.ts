@@ -24,3 +24,9 @@ describe('AI印刷リンク', () => {
     expect(parsePrintLink(`#v=1&text=${encodeURIComponent('あ'.repeat(maximumPrintLinkCharacters + 1))}`)).toEqual({ kind: 'too-long' })
   })
 })
+
+it('印刷リンクで未指定の項目を省き、ゼロと無効指定を保持する', () => {
+  expect(parsePrintLink('#v=1&text=A&margin=custom&customMarginPercentage=0&showServiceMark=0')).toStrictEqual({
+    kind: 'valid', payload: { text: 'A', margin: 'custom', customMarginPercentage: 0, showServiceMark: false },
+  })
+})

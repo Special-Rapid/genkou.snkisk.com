@@ -7,6 +7,12 @@ import { encodeIco, prepareFavicon } from './prepare-favicon.mts'
 
 import type { FaviconManifest, IcoImage, PrepareFaviconOptions } from './prepare-favicon.mts'
 
+function requiredAt<T>(items: readonly T[], index: number): T {
+  const item = items[index]
+  if (item === undefined) throw new RangeError('Missing item at index ' + index)
+  return item
+}
+
 interface Fixture extends PrepareFaviconOptions {
   root: string; cacheDir: string; images: IcoImage[]; ico: Buffer; manifest: FaviconManifest; save: () => Promise<void>; seed: () => Promise<void>
 }
@@ -28,7 +34,7 @@ async function fixture(action: (ctx: Fixture) => Promise<void>) {
   const manifest: FaviconManifest = { version: 1, output: { path: 'public/favicon.ico', bytes: ico.length, sha256: digest(ico) }, inputs }
   const save = () => writeFile(path.join(root, 'assets/brand/favicon-inputs.json'), JSON.stringify(manifest))
   await save()
-  const seed = async () => { for (const [index, asset] of inputs.entries()) await writeFile(path.join(cacheDir, asset.sha256), images[index].bytes) }
+  const seed = async () => { for (const [index, asset] of inputs.entries()) await writeFile(path.join(cacheDir, asset.sha256), requiredAt(images, index).bytes) }
   try { await action({ root, cacheDir, offline: false, images, ico, manifest, save, seed }) }
   finally { await rm(base, { recursive: true, force: true }) }
 }
@@ -43,7 +49,7 @@ describe('locked favicon bootstrap', () => {
       const match = new URL(url).pathname.match(/(\d)\.png$/)
       if (!match) throw new Error('Unexpected fixture URL')
       const index = Number(match[1]); requests++
-      return new Response(new Uint8Array(ctx.images[index].bytes), { headers: { 'content-type': 'image/png' } })
+      return new Response(new Uint8Array(requiredAt(ctx.images, index).bytes), { headers: { 'content-type': 'image/png' } })
     }
     await prepareFavicon({ ...ctx, fetcher })
     expect(requests).toBe(3)
@@ -62,8 +68,8 @@ describe('locked favicon bootstrap', () => {
 
   it('corrupt last input cannot overwrite an existing ICO or silently refetch', async () => fixture(async ctx => {
     await ctx.seed(); await mkdir(path.join(ctx.root, 'public')); await writeFile(path.join(ctx.root, 'public/favicon.ico'), 'original output')
-    const damaged = Buffer.from(ctx.images[2].bytes); damaged[10] ^= 1
-    await writeFile(path.join(ctx.cacheDir, ctx.manifest.inputs[2].sha256), damaged)
+    const damaged = Buffer.from(requiredAt(ctx.images, 2).bytes); damaged.writeUInt8(damaged.readUInt8(10) ^ 1, 10)
+    await writeFile(path.join(ctx.cacheDir, requiredAt(ctx.manifest.inputs, 2).sha256), damaged)
     await expect(prepareFavicon({ ...ctx, fetcher: () => { throw new Error('Must not refetch corrupted cache') } })).rejects.toThrow('mismatch')
     expect(await readFile(path.join(ctx.root, 'public/favicon.ico'), 'utf8')).toBe('original output')
   }))
@@ -72,9 +78,9 @@ describe('locked favicon bootstrap', () => {
     const fetcher = async () => {
       if (mode === 'network') throw new Error('offline')
       if (mode === 'redirect') return new Response(null, { status: 302 })
-      let bytes = ctx.images[0].bytes
+      let bytes = requiredAt(ctx.images, 0).bytes
       if (mode === 'size') bytes = Buffer.concat([bytes, Buffer.from([0])])
-      if (mode === 'hash') { bytes = Buffer.from(bytes); bytes[10] ^= 1 }
+      if (mode === 'hash') { bytes = Buffer.from(bytes); bytes.writeUInt8(bytes.readUInt8(10) ^ 1, 10) }
       return new Response(new Uint8Array(bytes), { headers: { 'content-type': mode === 'MIME' ? 'text/html' : 'image/png' } })
     }
     await expect(prepareFavicon({ ...ctx, fetcher })).rejects.toThrow()
@@ -82,9 +88,9 @@ describe('locked favicon bootstrap', () => {
   }))
 
   it('preflights all URL/order/output mappings before network access', async () => fixture(async ctx => {
-    ctx.manifest.inputs[2].url = 'https://example.com/icon.png'; await ctx.save()
+    requiredAt(ctx.manifest.inputs, 2).url = 'https://example.com/icon.png'; await ctx.save()
     await expect(prepareFavicon({ ...ctx, fetcher: () => { throw new Error('network called before preflight') } })).rejects.toThrow('Invalid PNG mapping')
-    ctx.manifest.inputs[2].url = 'https://images.snkisk.com/genkou.snkisk.com/2.png'; ctx.manifest.output.path = '../outside.ico'; await ctx.save()
+    requiredAt(ctx.manifest.inputs, 2).url = 'https://images.snkisk.com/genkou.snkisk.com/2.png'; ctx.manifest.output.path = '../outside.ico'; await ctx.save()
     await expect(prepareFavicon(ctx)).rejects.toThrow('Invalid favicon mapping')
   }))
 
@@ -113,10 +119,10 @@ describe('locked favicon bootstrap', () => {
   }))
 
   it('rejects symlink output and cache files', async () => fixture(async ctx => {
-    await ctx.seed(); await mkdir(path.join(ctx.root, 'public')); await symlink(path.join(ctx.cacheDir, ctx.manifest.inputs[0].sha256), path.join(ctx.root, 'public/favicon.ico'))
+    await ctx.seed(); await mkdir(path.join(ctx.root, 'public')); await symlink(path.join(ctx.cacheDir, requiredAt(ctx.manifest.inputs, 0).sha256), path.join(ctx.root, 'public/favicon.ico'))
     await expect(prepareFavicon(ctx)).rejects.toThrow('Symlink output')
     await rm(path.join(ctx.root, 'public/favicon.ico'))
-    const cached = path.join(ctx.cacheDir, ctx.manifest.inputs[0].sha256); await rm(cached); await symlink(path.join(ctx.cacheDir, ctx.manifest.inputs[1].sha256), cached)
+    const cached = path.join(ctx.cacheDir, requiredAt(ctx.manifest.inputs, 0).sha256); await rm(cached); await symlink(path.join(ctx.cacheDir, requiredAt(ctx.manifest.inputs, 1).sha256), cached)
     await expect(prepareFavicon(ctx)).rejects.toThrow('Invalid PNG cache entry')
   }))
 

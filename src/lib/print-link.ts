@@ -99,17 +99,17 @@ export function parsePrintLink(hash: string): PrintLinkResult {
   return { kind: 'valid', payload: {
     text,
     ...(runs ? { runs } : {}),
-    direction: direction ?? undefined,
-    paper: paper ?? undefined,
-    orientation: orientation ?? undefined,
-    composition: composition ?? undefined,
-    fontFamily: fontFamily ?? undefined,
-    fontSize: fontSize ?? undefined,
-    margin: margin ?? undefined,
-    customMarginPercentage,
-    gridColor: gridColor ?? undefined,
-    autoParagraphIndent: autoParagraphIndent ?? undefined,
-    showServiceMark: showServiceMark ?? undefined,
+    ...(direction == null ? {} : { direction }),
+    ...(paper == null ? {} : { paper }),
+    ...(orientation == null ? {} : { orientation }),
+    ...(composition == null ? {} : { composition }),
+    ...(fontFamily == null ? {} : { fontFamily }),
+    ...(fontSize == null ? {} : { fontSize }),
+    ...(margin == null ? {} : { margin }),
+    ...(customMarginPercentage == null ? {} : { customMarginPercentage }),
+    ...(gridColor == null ? {} : { gridColor }),
+    ...(autoParagraphIndent == null ? {} : { autoParagraphIndent }),
+    ...(showServiceMark == null ? {} : { showServiceMark }),
   } }
 }
 
