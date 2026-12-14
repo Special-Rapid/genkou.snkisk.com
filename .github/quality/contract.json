@@ -1,0 +1,6 @@
+{
+  "project": "tsconfig.app.json",
+  "type": "import('./src/lib/print-link').PrintLinkPayload['paper']",
+  "accept": "'b5'",
+  "reject": "'letter'"
+}

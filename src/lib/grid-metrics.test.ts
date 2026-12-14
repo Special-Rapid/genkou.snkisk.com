@@ -75,7 +75,8 @@ describe('原稿用紙の非計数帯', () => {
     for (const frame of frames) {
       const width = frame.paperWidth * 0.8
       const height = frame.paperHeight * 0.8
-      const metrics = gridMetricsForFrame({ ...frame, width, height })!
+      const metrics = gridMetricsForFrame({ ...frame, width, height })
+      if (!metrics) throw new Error('Expected a supported frame')
       const { width: gridWidth, height: gridHeight } = gridDimensions({ ...frame, cellSize: metrics.cellSize, lineBandSize: metrics.lineBandSize, crossBandSize: metrics.crossBandSize })
 
       expect(gridWidth).toBeCloseTo(width, 1)
@@ -135,8 +136,14 @@ describe('原稿用紙の非計数帯', () => {
               const screenMetrics = gridMetricsForFrame({ direction, columns, rows, verticalSpread, horizontalSpread, width: paperWidth * (1 - totalMarginPercentage / 100), height: paperHeight * (1 - totalMarginPercentage / 100) })
               if (!screenMetrics) continue
 
-              const printWidth = (paperWidth - 8) * (1 - totalMarginPercentage / 100)
-              const printHeight = (paperHeight - 8) * (1 - totalMarginPercentage / 100)
+              // Paper margins are relative to the sheet. The 4 mm inset is a separate constraint.
+              const printWidth = paperWidth * (1 - totalMarginPercentage / 100)
+              const printHeight = paperHeight * (1 - totalMarginPercentage / 100)
+              if (printWidth > paperWidth - 8 || printHeight > paperHeight - 8) {
+                expect(totalMarginPercentage).toBe(0)
+                printUnsupported += 1
+                continue
+              }
               const printBorderSize = 25.4 / 96
               const printMetrics = gridMetricsForFrame({ direction, columns, rows, verticalSpread, horizontalSpread, width: printWidth, height: printHeight, frameBorderSize: printBorderSize })
               if (!printMetrics) {
@@ -144,9 +151,9 @@ describe('原稿用紙の非計数帯', () => {
                 continue
               }
               printSupported += 1
-              expect(printMetrics!.lineBandSize).toBeLessThanOrEqual(printMetrics!.cellSize * maximumLineBandRatio)
-              expect(printMetrics!.crossBandSize).toBeLessThanOrEqual(printMetrics!.cellSize * maximumLineBandRatio)
-              const printGrid = gridDimensions({ direction, columns, rows, verticalSpread, horizontalSpread, cellSize: printMetrics!.cellSize, lineBandSize: printMetrics!.lineBandSize, crossBandSize: printMetrics!.crossBandSize, frameBorderSize: printBorderSize })
+              expect(printMetrics.lineBandSize).toBeLessThanOrEqual(printMetrics.cellSize * maximumLineBandRatio)
+              expect(printMetrics.crossBandSize).toBeLessThanOrEqual(printMetrics.cellSize * maximumLineBandRatio)
+              const printGrid = gridDimensions({ direction, columns, rows, verticalSpread, horizontalSpread, cellSize: printMetrics.cellSize, lineBandSize: printMetrics.lineBandSize, crossBandSize: printMetrics.crossBandSize, frameBorderSize: printBorderSize })
               expect(printGrid.width).toBeCloseTo(printWidth, 1)
               expect(printGrid.height).toBeCloseTo(printHeight, 1)
             }
@@ -164,7 +171,7 @@ describe('原稿用紙の非計数帯', () => {
       const verticalPortrait = gridMetricsForFrame({ direction: 'vertical', columns: 20, rows: 10, verticalSpread: false, horizontalSpread: false, width: paper.width * 0.8, height: paper.height * 0.8 })
 
       expect(horizontalPortrait).toBeDefined()
-      expect(horizontalPortrait!.crossBandSize).toBeGreaterThan(0)
+      expect(horizontalPortrait?.crossBandSize).toBeGreaterThan(0)
       expect(verticalPortrait).toBeUndefined()
     }
   })

@@ -58,7 +58,7 @@ export function SelectionOrientationPopover({ input, selection, text, enabled, l
       }
     }
     const outside = (event: PointerEvent) => {
-      if (toolbar.current?.contains(event.target as Node)) return
+      if (event.target instanceof Node && toolbar.current?.contains(event.target)) return
       if (event.target === textarea) { schedule(); return }
       setDismissed(key); setPosition(null)
     }
@@ -101,7 +101,7 @@ export function SelectionOrientationPopover({ input, selection, text, enabled, l
     onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismiss(true); return }
       const buttons = [...(toolbar.current?.querySelectorAll('button') ?? [])]
-      const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+      const index = buttons.findIndex(button => button === document.activeElement)
       if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
         event.preventDefault()
         buttons[event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowLeft' ? -1 : 1) + buttons.length) % buttons.length]?.focus()

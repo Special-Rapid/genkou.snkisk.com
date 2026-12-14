@@ -28,8 +28,13 @@ export function normalizeRuns(text: string, runs: OrientationRun[]): Orientation
 export function validateRuns(text: string, value: unknown): value is OrientationRun[] {
   if (!Array.isArray(value) || value.length > 20_000) return false
   let previousEnd = 0
-  for (const run of value) {
-    if (!run || !Number.isInteger(run.start) || !Number.isInteger(run.end) || run.start < previousEnd || run.start >= run.end || run.end > text.length || !['upright', 'sideways', 'left'].includes(run.mode)) return false
+  const runs: readonly unknown[] = value
+  for (const run of runs) {
+    if (typeof run !== 'object' || run === null || Array.isArray(run)) return false
+    if (!('start' in run) || typeof run.start !== 'number' || !Number.isInteger(run.start)) return false
+    if (!('end' in run) || typeof run.end !== 'number' || !Number.isInteger(run.end)) return false
+    if (!('mode' in run) || (run.mode !== 'upright' && run.mode !== 'sideways' && run.mode !== 'left')) return false
+    if (run.start < previousEnd || run.start >= run.end || run.end > text.length) return false
     if (!Array.from(text.slice(run.start, run.end)).every(acceptsOrientation)) return false
     previousEnd = run.end
   }
@@ -65,8 +70,13 @@ export function editDocument(document: ManuscriptDocument, text: string, selecti
 
 export function readSavedDocument(value: string | null, legacy: string): ManuscriptDocument {
   try {
-    const parsed = JSON.parse(value ?? 'null')
-    if ([1, 2].includes(parsed?.version) && typeof parsed.text === 'string' && validateRuns(parsed.text, parsed.runs)) return { text: parsed.text, runs: normalizeRuns(parsed.text, parsed.runs) }
+    const parsed: unknown = JSON.parse(value ?? 'null')
+    if (typeof parsed === 'object' && parsed !== null && 'version' in parsed &&
+        (parsed.version === 1 || parsed.version === 2) &&
+        'text' in parsed && typeof parsed.text === 'string' &&
+        'runs' in parsed && validateRuns(parsed.text, parsed.runs)) {
+      return { text: parsed.text, runs: normalizeRuns(parsed.text, parsed.runs) }
+    }
   } catch { /* Recover the old plain text if saved JSON is malformed. */ }
   return { text: legacy, runs: [] }
 }
