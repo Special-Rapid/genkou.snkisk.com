@@ -32,6 +32,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .theme-toggle button { position: relative; z-index: 2; min-height: 34px; min-width: 0; padding: 0 4px; border: 0; background: transparent; color: var(--scene-day-ink); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: -.02em; transition: color .35s ease; }.theme-toggle button.selected { color: var(--scene-day-active-ink); }.theme-toggle.mode-system button { color: var(--scene-system-ink); }.theme-toggle.mode-system button.selected { color: var(--scene-system-ink); }.theme-toggle.mode-dark button { color: var(--scene-night-ink); }.theme-toggle.mode-dark button.selected { color: var(--scene-night-active-ink); }
 .workspace { display: grid; grid-template-columns: minmax(320px, 0.82fr) minmax(440px, 1.18fr); gap: clamp(32px, 6vw, 96px); align-items: start; padding-top: var(--space-5); }
 .site-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-5); padding-top: var(--space-2); color: var(--muted); font-size: 13px; }
+.service-indicator { max-width: 100%; min-width: 0; }
+.service-indicator:empty { display: none; }
 .site-footer a { color: inherit; text-underline-offset: 3px; }
 .docs-article { width: min(100%, 760px); margin: clamp(36px, 8vw, 88px) auto 0; padding: clamp(24px, 5vw, 52px); border: 1px solid var(--line); border-radius: calc(var(--radius) * 2); background: var(--surface); box-shadow: 0 12px 32px var(--shadow); }
 .docs-eyebrow { margin: 0 0 var(--space-2); color: var(--muted); font-size: 13px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }

@@ -509,6 +509,41 @@ function DocumentationApp() {
   </main>
 }
 
+function ServiceIndicator({ language, theme }: { language: Language; theme: 'light' | 'dark' }) {
+  const host = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const container = host.current
+    if (!container) return
+    let cancelled = false
+    void customElements.whenDefined('snkisk-status').then(() => {
+      if (cancelled) return
+      const indicator = document.createElement('snkisk-status')
+      const link = indicator.shadowRoot?.querySelector('a')
+      if (!link) return
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      link.setAttribute('aria-description', container.lang === 'ja' ? copy.ja.serviceStatus : copy.en.serviceStatus)
+      indicator.setAttribute('managed', '')
+      indicator.setAttribute('service', 'genkou')
+      indicator.setAttribute('variant', 'compact')
+      indicator.lang = container.lang
+      indicator.setAttribute('theme', container.dataset['theme'] ?? 'auto')
+      container.append(indicator)
+    })
+    return () => {
+      cancelled = true
+      container.replaceChildren()
+    }
+  }, [])
+  useEffect(() => {
+    const indicator = host.current?.firstElementChild
+    indicator?.shadowRoot?.querySelector('a')?.setAttribute('aria-description', copy[language].serviceStatus)
+    indicator?.setAttribute('lang', language)
+    indicator?.setAttribute('theme', theme)
+  }, [language, theme])
+  return <div className="service-indicator" ref={host} lang={language} data-theme={theme} />
+}
+
 function ManuscriptApp() {
   const [activeCopyFeedback, setActiveCopyFeedback] = useState<'link' | 'prompt' | null>(null)
   const [initialPrintLink] = useState<PrintLinkResult>(() => parsePrintLink(window.location.hash))
@@ -787,6 +822,7 @@ function ManuscriptApp() {
 
     <footer className="site-footer">
       <span>{labels.copyright}</span>
+      <ServiceIndicator language={language} theme={theme === 'system' ? (systemDark ? 'dark' : 'light') : theme} />
       <a href="https://status.snkisk.com/" target="_blank" rel="noopener noreferrer">{labels.serviceStatus}</a>
       <a href={`mailto:${labels.contact}`}>{labels.contact}</a>
     </footer>

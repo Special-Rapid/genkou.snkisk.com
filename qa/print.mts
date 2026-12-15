@@ -34,10 +34,14 @@ async function localPage(page: Page, problems: string[]) {
   await page.context().route('**/*', async (route) => {
     const u = new URL(route.request().url())
     if (u.origin === origin) {
+      if (['/status/widget-1.1.0.js', '/status/widget-1.0.0.js', '/status/widget-1.0.0.css'].includes(u.pathname))
+        return route.fulfill({ path: 'dist' + u.pathname })
       if (['/', '/ja/'].includes(u.pathname)) return route.fulfill({ path: 'dist/index.html' })
       if (/^\/(?:assets\/[\w.-]+\.(?:js|css)|favicon\.ico|site\.webmanifest)$/.test(u.pathname))
         return route.fulfill({ path: 'dist' + u.pathname })
     }
+    if (u.href === 'https://status.snkisk.com/widget/v1.json' && route.request().method() === 'GET' &&
+        !route.request().headers()['referer'] && !route.request().headers()['cookie']) return route.abort()
     if (u.origin === 'https://images.snkisk.com' && u.pathname.startsWith('/genkou.snkisk.com/'))
       return route.fulfill({
         contentType: 'image/svg+xml',
