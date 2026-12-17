@@ -89,8 +89,19 @@ function withUncompressedHtml(response: Response, html: string): Response {
   return new Response(html, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+type Stage = 'asset' | 'read' | 'render' | 'link' | 'finish'
+export interface PageTiming {
+  started: number
+  at: number
+  status: number
+  html: boolean
+  steps: readonly (readonly [Stage, number])[]
+}
+
+export function createWorker(observe?: (timing: PageTiming) => void) {
+  return { fetch }
+
+  async function fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     if (retiredHosts.has(url.hostname)) return new Response(null, { status: 404 })
     const isDocumentationHost = documentationHosts.has(url.hostname)
@@ -111,16 +122,49 @@ export default {
     else if (isRootPage && url.pathname !== '/') assetPath = '/'
 
     const assetRequest = assetPath === url.pathname ? request : new Request(new URL(assetPath, url), request)
-    const response = await env.ASSETS.fetch(assetRequest)
-    if (!response.headers.get('content-type')?.includes('text/html')) return response
-
-    if (isDocsPage && request.method === 'GET') {
-      return withUncompressedHtml(response, renderDocumentationHtml(await response.text(), url.pathname === '/en/' ? 'en' : 'ja'))
+    const report = request.method === 'GET' && request.url === homeUrl ? observe : undefined
+    const started = report ? Date.now() : 0
+    const steps: [Stage, number][] = []
+    const mark = (stage: Stage) => {
+      if (report) steps.push([stage, Date.now() - started])
+    }
+    let output: Response | undefined
+    let html = false
+    try {
+      output = await respond()
+      mark('finish')
+      return output
+    } finally {
+      if (report) {
+        // A failed observer must not replace the response or mask an asset error.
+        try {
+          const at = output ? started + (steps.at(-1)?.[1] ?? 0) : Date.now()
+          void Promise.resolve(report({ started, at, status: output?.status ?? 0, html, steps })).catch(() => {})
+        } catch { /* Observation is optional. */ }
+      }
     }
 
-    if (!isRootPage || request.method !== 'GET') return response
-    const result = withUncompressedHtml(response, renderHomeHtml(await response.text(), homeLanguage))
-    result.headers.append('Link', `<${homeUrl}llms.txt>; rel="alternate"; type="text/plain"; title*=UTF-8''${encodeURIComponent('原稿小箱 AI印刷リンク仕様')}`)
-    return result
-  },
+    async function respond() {
+      const response = await env.ASSETS.fetch(assetRequest)
+      mark('asset')
+      const mime = response.headers.get('content-type')
+      if (!mime?.includes('text/html')) return response
+      html = mime.split(';')[0]?.trim() === 'text/html'
+
+      if (isDocsPage && request.method === 'GET') {
+        return withUncompressedHtml(response, renderDocumentationHtml(await response.text(), url.pathname === '/en/' ? 'en' : 'ja'))
+      }
+
+      if (!isRootPage || request.method !== 'GET') return response
+      const source = await response.text()
+      mark('read')
+      const result = withUncompressedHtml(response, renderHomeHtml(source, homeLanguage))
+      mark('render')
+      result.headers.append('Link', `<${homeUrl}llms.txt>; rel="alternate"; type="text/plain"; title*=UTF-8''${encodeURIComponent('原稿小箱 AI印刷リンク仕様')}`)
+      mark('link')
+      return result
+    }
+  }
 }
+
+export default createWorker()
