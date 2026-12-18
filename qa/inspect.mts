@@ -10,7 +10,26 @@ export type Sheet = {
   cells: Array<Box & { value: string; offset: string | null }>
 }
 
-function ink(image: PNG, box: Box) {
+type Pixel = { x: number; y: number }
+
+function checkDirection(pixels: Pixel[], vertical: boolean, glyph: string, label: string) {
+  // The foot of A and the top bar of 7 are wider than their opposite ends.
+  // Both wide ends face left after the fixture's opposite quarter turns.
+  const axis = vertical ? 'x' : 'y'
+  const cross = vertical ? 'y' : 'x'
+  const positions = pixels.map(p => p[axis])
+  const low = Math.min(...positions)
+  const high = Math.max(...positions)
+  const band = (high - low) / 4
+  function span(end: number) {
+    const extent = pixels.filter(p => Math.abs(p[axis] - end) <= band).map(p => p[cross])
+    return Math.max(...extent) - Math.min(...extent) + 1
+  }
+  const [wide, narrow] = !vertical && glyph === 'A' ? [high, low] : [low, high]
+  assert.ok(span(wide) > span(narrow), label + ' wrong direction ' + glyph)
+}
+
+function ink(image: PNG, box: Box, pixels?: Pixel[]) {
   const { width: w, height: h, data } = image
   const left = box.x * w,
     top = box.y * h,
@@ -52,6 +71,7 @@ function ink(image: PNG, box: Box) {
       }
       // Keep the independent dark-pixel checks for lost or clipped glyphs.
       if ((r + g + b) / 3 > 142 && !color) continue
+      pixels?.push({ x, y })
       if (color) em++
       n++
       if (Math.min(u, v, 1 - u, 1 - v) < 0.1) edge++
@@ -156,13 +176,15 @@ function assess(image: PNG, sheet: Sheet, label: string, vertical: boolean, scal
   const emojiSizes = []
   const points = new Map<string, ReturnType<typeof ink>>()
   for (const b of cells) {
-    const v = ink(image, b)
+    const pixels: Pixel[] | undefined = b.value === 'A' || b.value === '7' ? [] : undefined
+    const v = ink(image, b, pixels)
     if (b.value) {
       assert.ok(
         v.n >= 3 * scale * scale && v.mass > 0,
         label + ' missing ' + b.value + ' at ' + b.offset,
       )
       assert.ok(v.edge < v.n * 0.45, label + ' ink at cell boundary ' + b.value + ' at ' + b.offset)
+      if (pixels) checkDirection(pixels, vertical, b.value, label)
       written++
       points.set(b.value + ' at ' + b.offset, v)
       if (b.value === 'ー' || b.value === '…') {
