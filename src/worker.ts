@@ -150,6 +150,7 @@ export function createWorker(observe?: (timing: PageTiming) => void) {
       const mime = response.headers.get('content-type')
       if (!mime?.includes('text/html')) return response
       html = mime.split(';')[0]?.trim() === 'text/html'
+      if ([204, 205, 206, 304].includes(response.status)) return response
 
       if (isDocsPage && request.method === 'GET') {
         return withUncompressedHtml(response, renderDocumentationHtml(await response.text(), url.pathname === '/en/' ? 'en' : 'ja'))
