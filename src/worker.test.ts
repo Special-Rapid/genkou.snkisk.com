@@ -186,6 +186,25 @@ describe('WorkerのAI仕様と文書host', () => {
 
 describe('トップページの処理記録', () => {
   const url = 'https://genkou.snkisk.com/'
+  it.each([204, 205, 206, 304])('HTMLでも部分応答と本文のない応答を変換しない (%i)', async status => {
+    const records: PageTiming[] = []
+    const instrumented = createWorker(record => records.push(record))
+    for (const target of [url, 'https://docs.genkou.snkisk.com/en/']) {
+      const headers = new Headers({ 'content-type': 'text/html', etag: '"asset-v1"' })
+      if (status === 206) headers.set('content-range', 'bytes 0-20/100')
+      const body = status === 206 ? '<title>sample</title>' : null
+      const asset = new Response(body, { status, headers })
+      const output = await instrumented.fetch(new Request(target), { ASSETS: { fetch: async () => asset } })
+      expect(output.status).toBe(status)
+      expect([...output.headers]).toEqual([...headers])
+      if (body === null) expect(output.body).toBeNull()
+      else expect(await output.text()).toBe(body)
+    }
+    expect(records.map(r => [r.status, r.html, r.steps.map(([stage]) => stage)])).toEqual([
+      [status, true, ['asset', 'finish']],
+    ])
+  })
+
   it('同じ応答を返し、処理順と時間だけを状態に添える', async () => {
     const records: PageTiming[] = []
     const instrumented = createWorker(record => records.push(record))
