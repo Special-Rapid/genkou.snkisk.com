@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import worker, { renderDocumentationHtml, type Env } from './worker'
+import worker, { createWorker, renderDocumentationHtml, type Env, type PageTiming } from './worker'
 
 const assetHtml = `<!doctype html><html lang="ja"><head><meta name="description" content="home"><link rel="canonical" href="https://genkou.snkisk.com/"><meta property="og:title" content="home"><meta property="og:description" content="home"><meta property="og:url" content="https://genkou.snkisk.com/"><meta property="og:locale" content="ja_JP"><meta property="og:image:alt" content="home"><meta name="twitter:title" content="home"><meta name="twitter:description" content="home"><title>home</title><script type="application/ld+json" id="website-structured-data">{"name":"原稿小箱"}</script></head><body><main id="seo-fallback" class="seo-fallback"><h1>root fallback</h1></main></body></html>`
 
@@ -182,4 +182,73 @@ describe('WorkerのAI仕様と文書host', () => {
     expect(missing.status).toBe(404)
   })
 
+})
+
+describe('トップページの処理記録', () => {
+  const url = 'https://genkou.snkisk.com/'
+  it('同じ応答を返し、処理順と時間だけを状態に添える', async () => {
+    const records: PageTiming[] = []
+    const instrumented = createWorker(record => records.push(record))
+    const { env } = withAssets()
+    const request = new Request(url, { headers: { 'X-Test': 'fixture' } })
+    const plain = await worker.fetch(request, env)
+    const measured = await instrumented.fetch(request, env)
+    expect(measured.status).toBe(plain.status)
+    expect([...measured.headers]).toEqual([...plain.headers])
+    expect(await measured.text()).toEqual(await plain.text())
+    expect(records).toHaveLength(1)
+    const record = records[0]
+    if (!record) throw new Error('missing timing')
+    expect(Object.keys(record).sort()).toEqual(['at', 'html', 'started', 'status', 'steps'])
+    expect(record.status).toBe(200)
+    expect(record.html).toBe(true)
+    expect(record.steps.map(([stage]) => stage)).toEqual(['asset', 'read', 'render', 'link', 'finish'])
+    let previous = 0
+    for (const [stage, elapsed] of record.steps) {
+      expect(Number.isSafeInteger(elapsed)).toBe(true)
+      expect(elapsed).toBeGreaterThanOrEqual(previous)
+      previous = elapsed
+      if (stage === 'finish') expect(record.at).toBe(record.started + elapsed)
+    }
+  })
+
+  it('対象外のページ、検索付きURL、HEADでは記録しない', async () => {
+    const records: PageTiming[] = []
+    const instrumented = createWorker(record => records.push(record))
+    for (const path of ['?q=test', 'ja/', 'en/', 'docs', 'index.html', 'assets/demo.js']) {
+      await instrumented.fetch(new Request(url + path), withAssets().env)
+    }
+    await instrumented.fetch(new Request('https://docs.genkou.snkisk.com/'), withAssets().env)
+    await instrumented.fetch(new Request(url, { method: 'HEAD' }), withAssets().env)
+    expect(records).toEqual([])
+  })
+
+  it('並行した取得失敗、読出し失敗、非HTML、503の記録を分離する', async () => {
+    const records: PageTiming[] = []
+    const instrumented = createWorker(record => records.push(record))
+    const run = (fetch: Env['ASSETS']['fetch']) => instrumented.fetch(new Request(url), { ASSETS: { fetch } })
+    const consumed = new Response(assetHtml, { headers: { 'content-type': 'text/html' } })
+    await consumed.text()
+    const error = new Error('fixture')
+    await Promise.all([
+      expect(run(async () => { throw error })).rejects.toBe(error),
+      expect(run(async () => consumed)).rejects.toThrow(),
+      expect(run(async () => new Response('plain'))).resolves.toHaveProperty('status', 200),
+      expect(run(async () => new Response(assetHtml, { status: 503, headers: { 'content-type': 'text/html' } }))).resolves.toHaveProperty('status', 503),
+    ])
+    expect(records.map(r => [r.status, r.html, r.steps.map(([stage]) => stage)])).toEqual(expect.arrayContaining([
+      [0, false, []], [0, true, ['asset']], [200, false, ['asset', 'finish']],
+      [503, true, ['asset', 'read', 'render', 'link', 'finish']],
+    ]))
+    expect(records).toHaveLength(4)
+  })
+
+  it('記録側の例外でも通常応答と取得エラーを保持する', async () => {
+    for (const observer of [() => { throw new Error('observer') }, () => Promise.reject(new Error('observer'))]) {
+      const instrumented = createWorker(observer)
+      const error = new Error('asset')
+      expect((await instrumented.fetch(new Request(url), withAssets().env)).status).toBe(200)
+      await expect(instrumented.fetch(new Request(url), { ASSETS: { fetch: async () => { throw error } } })).rejects.toBe(error)
+    }
+  })
 })
