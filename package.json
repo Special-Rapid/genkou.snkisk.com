@@ -2,6 +2,7 @@
   "name": "kantan-snkisk-com",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +14,8 @@
     "prepare:favicon": "node --experimental-strip-types scripts/prepare-favicon.mts",
     "prebuild": "npm run prepare:favicon",
     "predev": "npm run prepare:favicon",
-    "pretest": "npm run prepare:favicon"
+    "pretest": "npm run prepare:favicon",
+    "qa:pdf": "node --experimental-strip-types qa/print.mts"
   },
   "dependencies": {
     "html2canvas": "^1.4.1",
@@ -23,18 +25,16 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@types/pngjs": "6.0.5",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^5.0.0",
+    "playwright": "1.64.0",
+    "pngjs": "7.0.0",
     "sharp": "0.35.5",
     "typescript": "^5.9.2",
     "vite": "^7.3.7",
     "vitest": "^4.1.12",
-    "wrangler": "4.149.0"
-  },
-  "overrides": {
-    "miniflare@5.20261006.1-alpha": {
-      "undici": "7.30.1"
-    }
+    "wrangler": "4.172.0"
   }
 }

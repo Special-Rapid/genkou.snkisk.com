@@ -40,14 +40,14 @@ export const pageCapacity = ({ characters, lines }: Composition) => characters *
 const layoutManuscriptPages = (tokens: IndexedCharacter[], composition: Composition, autoParagraphIndent: boolean): IndexedCell[][] => {
   const capacity = pageCapacity(composition)
   const pages: IndexedCell[][] = []
-  let cells: IndexedCell[] = Array(capacity).fill(null)
+  let cells: IndexedCell[] = Array<IndexedCell>(capacity).fill(null)
   let cursor = 0
   let previousWasNewline = false
   let paragraphStart = true
 
   const finishPage = () => {
     pages.push(cells)
-    cells = Array(capacity).fill(null)
+    cells = Array<IndexedCell>(capacity).fill(null)
     cursor = 0
   }
 
@@ -94,4 +94,4 @@ export const manuscriptPages = (text: string, composition: Composition, options:
 export const pageTotal = (text: string, composition: Composition, options: ManuscriptLayoutOptions = {}) => manuscriptPages(text, composition, options).length
 
 export const pageCharacters = (text: string, composition: Composition, page = 0, options: ManuscriptLayoutOptions = {}) =>
-  manuscriptPages(text, composition, options)[page] ?? Array(pageCapacity(composition)).fill(null)
+  manuscriptPages(text, composition, options)[page] ?? Array<ManuscriptCell>(pageCapacity(composition)).fill(null)
