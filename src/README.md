@@ -43,3 +43,13 @@ The workspace uses one column through 900 CSS px so the two panels' minimum widt
 The audit uses UI tier U2 for the disclosure interaction, responsive layout, and notification lifetime. Supporting copy is retained where it identifies input, output, safety, recovery, or the guide's purpose; no blanket text removal or dynamic checkbox-label requirement is introduced.
 
 At enlarged text sizes, preference and paper-orientation labels wrap instead of clipping. Notifications wrap their message and recovery controls, retaining each control's hit target. PDF retry mirrors the main action's busy/disabled state and layout-error description. The local review rubric also checks a 1440 px desktop render and direct 200% text-size stress in addition to browser-zoom-equivalent reflow.
+
+## Print options and vertical punctuation
+
+The editor and print links share a set of allowed choices. The document loader checks the version, text and ordered orientation ranges before restoring a saved draft. An unsupported theme uses the system theme.
+
+The preview and print stylesheet use native vertical text. The paper prefers installed Japanese fonts, including Noto and IPA fallbacks, before generic font substitution. It does not fetch or bundle fonts. If no Japanese Mincho face is available, IPAGothic is a last resort for legible vertical text.
+
+During PDF export, html2canvas draws text horizontally. [The clone callback](lib/pdf-glyphs.ts) centers each unformatted character in its own horizontal span in the vertical page copy. It positions Japanese commas and full stops, and rotates brackets, long vowel marks and ellipses. The offsets are relative to the glyph size and compensate for the canvas baseline. Existing orientation spans, the live DOM and horizontal pages are unchanged. Vertical cells containing a default emoji presentation character use an upright horizontal span on all three surfaces so the font baseline does not push the emoji under the bottom rule. This does not add orientation ranges to saved text. See the [PDF test](../qa/README.md) for the measurement limits and visual checks.
+
+The manuscript footer loads the locally pinned Status 1.1.0 adapter with its 1.0.0 base and stylesheet (MIT notice in public/status). Only the editor mounts the indicator. The separate status link remains available offline or when the component fails. Both links open a new tab to preserve edits. Status receives a public feed request and, on the production origin, a settings request. Active experiments can count a visible impression and the first details click per page. Requests omit credentials, referrers and manuscript content. The footer is outside the PDF capture and hidden in print.

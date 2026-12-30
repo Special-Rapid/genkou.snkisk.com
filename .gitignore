@@ -8,3 +8,5 @@ generated/
 
 # Same-origin compatibility favicon is assembled from verified CDN PNGs.
 /public/favicon.ico
+
+output/
