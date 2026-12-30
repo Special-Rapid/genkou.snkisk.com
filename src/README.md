@@ -20,7 +20,7 @@ Print links continue to read v1. Links containing orientation overrides use v2 p
 
 Character orientation is rendered with horizontal writing-mode on a span inside each glyph and a 90-degree transform, keeping preview, print, and html2canvas PDF output aligned. It does not rely solely on CSS text-orientation.
 
-Word and line deletions identify the actual deleted range from the beforeinput type and the cursor position after input. Even when identical characters repeat, orientation overrides stay with the surviving characters. If saving text and formatting together fails, for example because storage is full, the old combined save is invalidated and the latest text alone is saved when possible. The UI then warns that orientation changes were not saved. If even the text cannot be saved, it keeps advising the user to make a copy before closing. When the combined save succeeds, it can restore the document even if saving the text-only compatibility copy fails.
+Word and line deletions identify the actual deleted range from the beforeinput type and the cursor position after input. Even when identical characters repeat, orientation overrides stay with the surviving characters. If saving text and formatting together fails, the app tries to save the latest text without orientation overrides in the same document entry. When that succeeds, the app warns that orientation changes were not saved. If both writes fail, the previous saved text and orientations remain available and the editor keeps the current draft open. The app advises making a copy before closing. A complete save can be restored even if writing the text-only compatibility copy fails.
 
 ## Service mark on manuscript pages (Issue #22)
 
