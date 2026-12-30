@@ -84,10 +84,11 @@ describe('selected character orientation', () => {
   })
   it('replaces the authoritative copy with the latest text and restores orientations after a later save', () => {
     const values = new Map([['genkou:document', JSON.stringify({ version: 1, text: 'old', runs: [] })], ['kantan:source-text', 'old']])
+    const textOnlySize = JSON.stringify({ version: 1, text: 'new', runs: [] }).length
     let constrained = true
     const storage = {
       setItem(key: string, value: string) {
-        if (constrained && key === 'genkou:document' && JSON.parse(value).runs.length) throw new DOMException('quota', 'QuotaExceededError')
+        if (constrained && key === 'genkou:document' && value.length > textOnlySize) throw new DOMException('quota', 'QuotaExceededError')
         values.set(key, value)
       },
     }
