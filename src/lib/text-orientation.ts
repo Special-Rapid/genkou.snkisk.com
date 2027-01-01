@@ -111,13 +111,12 @@ export function resolveInputRange(previous: string, text: string, before: InputR
 }
 
 export type DocumentSaveState = 'saved' | 'text-only' | 'failed'
-export function persistDocument(storage: Pick<Storage, 'setItem' | 'removeItem'>, document: ManuscriptDocument): DocumentSaveState {
+export function persistDocument(storage: Pick<Storage, 'setItem'>, document: ManuscriptDocument): DocumentSaveState {
   try {
     storage.setItem('genkou:document', JSON.stringify({ version: document.runs.some(run => run.mode === 'left') ? 2 : 1, ...document }))
   } catch {
-    // A stale combined entry must never shadow a newer plain-text fallback.
-    try { storage.removeItem('genkou:document') } catch { return 'failed' }
-    try { storage.setItem('kantan:source-text', document.text) } catch { return 'failed' }
+    // Replace the authoritative entry so a rejected fallback leaves the previous draft intact.
+    try { storage.setItem('genkou:document', JSON.stringify({ version: 1, text: document.text, runs: [] })) } catch { return 'failed' }
     return document.runs.length ? 'text-only' : 'saved'
   }
   // The complete document is authoritative; an optional legacy copy may fail safely.

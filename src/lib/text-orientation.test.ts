@@ -82,13 +82,51 @@ describe('selected character orientation', () => {
     const forward = resolveInputRange(original.text, 'AA', { start: 2, end: 2, inputType: 'deleteWordForward' }, 2)
     expect(editDocument(original, 'AA', forward).runs).toEqual([{ start: 0, end: 2, mode: 'upright' }])
   })
-  it('invalidates stale combined storage before falling back to the latest text', () => {
-    const values = new Map([['genkou:document', JSON.stringify({ version: 1, text: 'old', runs: [] })]])
-    const storage = { setItem: (key: string, value: string) => { if (key === 'genkou:document') throw new Error('quota'); values.set(key, value) }, removeItem: (key: string) => { values.delete(key) } }
-    const document = orientSelection({ text: 'new', runs: [] }, 0, 3, 'upright')
+  it('replaces the authoritative copy with the latest text and restores orientations after a later save', () => {
+    const values = new Map([['genkou:document', JSON.stringify({ version: 1, text: 'old', runs: [] })], ['kantan:source-text', 'old']])
+    const textOnlySize = JSON.stringify({ version: 1, text: 'new', runs: [] }).length
+    let constrained = true
+    const storage = {
+      setItem(key: string, value: string) {
+        if (constrained && key === 'genkou:document' && value.length > textOnlySize) throw new DOMException('quota', 'QuotaExceededError')
+        values.set(key, value)
+      },
+    }
+    const document = orientSelection({ text: 'new', runs: [] }, 0, 3, 'left')
+
     expect(persistDocument(storage, document)).toBe('text-only')
-    expect(values.has('genkou:document')).toBe(false)
-    expect(readSavedDocument(values.get('genkou:document') ?? null, values.get('kantan:source-text') ?? '').text).toBe('new')
+    expect(readSavedDocument(values.get('genkou:document') ?? null, values.get('kantan:source-text') ?? '')).toEqual({ text: 'new', runs: [] })
+    expect(values.get('kantan:source-text')).toBe('old')
+
+    constrained = false
+    expect(persistDocument(storage, document)).toBe('saved')
+    expect(readSavedDocument(values.get('genkou:document') ?? null, '')).toEqual({ text: 'new', runs: [{ start: 0, end: 3, mode: 'left' }] })
+  })
+  it('keeps the previous formatted copy when neither representation fits in the authoritative key', () => {
+    const original = orientSelection({ text: 'old', runs: [] }, 0, 3, 'left')
+    const committed = JSON.stringify({ version: 2, ...original })
+    const values = new Map([['genkou:document', committed], ['kantan:source-text', original.text]])
+    let full = true
+    const storage = {
+      setItem(key: string, value: string) {
+        if (full) throw new DOMException('quota', 'QuotaExceededError')
+        values.set(key, value)
+      },
+      removeItem(key: string) { values.delete(key) },
+    }
+    const document = orientSelection({ text: 'new', runs: [] }, 0, 3, 'upright')
+
+    expect(persistDocument(storage, document)).toBe('failed')
+    expect(values.get('genkou:document')).toBe(committed)
+    expect(values.get('kantan:source-text')).toBe(original.text)
+    expect(readSavedDocument(values.get('genkou:document') ?? null, '')).toEqual(original)
+    expect(document).toEqual({ text: 'new', runs: [{ start: 0, end: 3, mode: 'upright' }] })
+
+    full = false
+    expect(persistDocument(storage, document)).toBe('saved')
+    expect(readSavedDocument(values.get('genkou:document') ?? null, '')).toEqual({
+      text: 'new', runs: [{ start: 0, end: 3, mode: 'upright' }],
+    })
   })
   it('keeps a complete save authoritative when the legacy copy fails', () => {
     const values = new Map<string, string>()
@@ -98,7 +136,7 @@ describe('selected character orientation', () => {
     expect(readSavedDocument(values.get('genkou:document') ?? null, 'old')).toEqual(document)
   })
   it('reports unavailable storage instead of claiming a save', () => {
-    expect(persistDocument({ setItem: () => { throw new Error('blocked') }, removeItem: () => { throw new Error('blocked') } }, { text: 'new', runs: [] })).toBe('failed')
+    expect(persistDocument({ setItem: () => { throw new Error('blocked') } }, { text: 'new', runs: [] })).toBe('failed')
   })
 
   it('roundtrips left-facing v3 and rejects the new mode under v2', () => {
